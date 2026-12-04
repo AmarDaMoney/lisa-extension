@@ -103,7 +103,7 @@ This is a raw Chrome extension — no bundler, no transpiler. All JS is vanilla 
   the gateway's `POST /v1/usage/auto` with `X-License-Key` (`LISA_GATEWAY_ORIGINS`: gateway.sat-chain.com, then the
   Railway address; both in the CSP connect-src, no host permission: the gateway allows extension origins by CORS).
   Unchanged values are not resent for 30 min; last result in `lisaUsageLast` (chrome.storage.local) for the popup.
-  Console: `[LISA] Claude usage: …`. The usage endpoint's shape is from public knowledge, to be confirmed live.
+  Console: `[LISA] Claude usage: …`. Confirmed live by Amar 2026-12-04 (five_hour 30%, seven_day 18% → sent).
 - **0.53.4 live in the Chrome Web Store since 2026-11-21** (`main` fast-forwarded, backend `/api/version` = 0.53.4): the floating button is **compact** (a 44 px icon, "Export to LISA" slides
   out on hover) and **draggable** (a move under 6 px is still a click; `lisaFabPos` in chrome.storage.local per hostname,
   `{right,bottom}` on the right half of the window, `{left,bottom}` on the left half so the icon stays put when the label

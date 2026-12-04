@@ -2305,7 +2305,9 @@ async function lisaReportClaudeUsage(limits) {
         const plans = (d.plans || []).map(p => ({ name: String(p.name || ''), status: String(p.status || ''),
           message: String(p.message || '') }));
         await chrome.storage.local.set({ lisaUsageLast: { sig, at: Date.now(), plans } });
-        return { ok: true, plans };
+        let alerts = [];
+        try { alerts = await lisaUsageAlerts(d.plans || []); } catch (_) { /* a warning must never stop the report */ }
+        return { ok: true, plans, alerts };
       }
       error = 'HTTP ' + r.status;
       if (r.status < 500) break;  // a refused key or report won't do better at the other address
@@ -2313,6 +2315,122 @@ async function lisaReportClaudeUsage(limits) {
   }
   return { ok: false, error };
 }
+// Usage warnings (0.53.5). The gateway answers every report with a forecast per limit: green (lasts until the
+// reset), yellow (at this pace it runs out before the reset), red (within 24 h), blocked (reached). LISA warns in
+// three places: the toolbar badge (always reflects the latest report), and once per level per period a toast on
+// the claude.ai page plus a desktop notification. Only from 50% used (or blocked): early in a period a short burst
+// makes the pace look alarming. Setting `gatewayUsageAlerts` (sync, on unless false) under the report setting.
+const LISA_USAGE_LEVEL = { yellow: 1, red: 2, blocked: 3 };
+const LISA_USAGE_ALERT_MIN_PCT = 50;
+const LISA_GATEWAY_PAGE = 'https://gateway.sat-chain.com';
+
+async function lisaUsageAlertsOn() {
+  const r = await chrome.storage.sync.get(['gatewayUsageAlerts']);
+  return r.gatewayUsageAlerts !== false;
+}
+
+function lisaUsageLabel(autoKey) {
+  const key = String(autoKey || '').split(':').pop();
+  if (key === 'five_hour') return lisaT('Claude 5-hour session');
+  if (key === 'seven_day') return lisaT('Claude weekly limit');
+  const m = key.match(/^seven_day_([a-z0-9_]+)$/);
+  if (m) return lisaT('Claude weekly limit') + ' (' + m[1].replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) + ')';
+  if (/^five_hour_/.test(key)) return lisaT('Claude 5-hour session');
+  return 'Claude';
+}
+
+function lisaUsageWhen(iso) {
+  const t = new Date(iso);
+  if (isNaN(t)) return '';
+  const lang = lisaI18nLang === 'zh' ? 'zh-CN' : lisaI18nLang;
+  try {
+    return t.toLocaleString(lang, { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+  } catch (_) {
+    return t.toLocaleString();
+  }
+}
+
+function lisaUsageAlertText(p) {
+  const pct = Math.round(Number(p.used_pct) || 0);
+  const title = lisaUsageLabel(p.auto) + ': ' + pct + '%';
+  const lines = [];
+  if (p.status === 'blocked') {
+    lines.push(lisaT('Limit reached.'), lisaT('It resets ' + lisaUsageWhen(p.resets_at) + '.'));
+    lines.push(lisaT('Save a checkpoint and hand off to another AI until then.'));
+  } else {
+    lines.push(lisaT("At this pace you'll reach it " + lisaUsageWhen(p.runs_out_at) + ', before it resets ' + lisaUsageWhen(p.resets_at) + '.'));
+    if (p.status === 'red') lines.push(lisaT('Save a checkpoint now, so a handoff loses nothing.'));
+  }
+  return { title, body: lines.join(' ') };
+}
+
+// The badge state is kept with the reset time of the limit it warns about, so a service-worker start (or a
+// browser restart) restores it, and clears it once that limit has reset even if claude.ai is never reopened.
+async function lisaUsageBadge(level, tip, until) {
+  try {
+    if (level) await chrome.storage.local.set({ lisaUsageBadge: { level, tip: tip || '', until: until || '' } });
+    else await chrome.storage.local.remove(['lisaUsageBadge']);
+    await chrome.action.setBadgeText({ text: level ? '!' : '' });
+    if (level) await chrome.action.setBadgeBackgroundColor({ color: level >= 2 ? '#dc2626' : '#f59e0b' });
+    await chrome.action.setTitle({ title: tip || '' });  // '' = back to the manifest's title
+  } catch (_) { /* no action API: nothing to show */ }
+}
+
+async function lisaUsageAlerts(plans) {
+  if (!(await lisaUsageAlertsOn())) { await lisaUsageBadge(0); return []; }
+  const now = Date.now();
+  const { lisaUsageAlerted = {} } = await chrome.storage.local.get(['lisaUsageAlerted']);
+  const seen = {};
+  for (const [k, v] of Object.entries(lisaUsageAlerted)) {  // forget periods that have reset
+    const reset = Date.parse(k.split('|')[1] || '');
+    if (reset > now) seen[k] = v;
+  }
+  let worst = 0, worstText = null, worstUntil = '';
+  const fresh = [];
+  for (const p of plans) {
+    if (!p || !p.auto) continue;
+    const level = LISA_USAGE_LEVEL[p.status] || 0;
+    if (!level || (p.status !== 'blocked' && !(Number(p.used_pct) >= LISA_USAGE_ALERT_MIN_PCT))) continue;
+    const text = lisaUsageAlertText(p);
+    if (level > worst) { worst = level; worstText = text; worstUntil = p.resets_at; }
+    const key = p.auto + '|' + p.resets_at;
+    if ((seen[key] || 0) >= level) continue;
+    seen[key] = level;
+    fresh.push({ level, status: p.status, ...text });
+  }
+  await chrome.storage.local.set({ lisaUsageAlerted: seen });
+  await lisaUsageBadge(worst, worstText ? 'LISA · ' + worstText.title + ' · ' + worstText.body : '', worstUntil);
+  for (const a of fresh) {
+    try {
+      chrome.notifications.create('lisa-usage-' + now + '-' + a.level, {
+        type: 'basic', iconUrl: '/public/icon128.png', title: a.title, message: a.body,
+        priority: a.level >= 2 ? 2 : 1, requireInteraction: a.level >= 2
+      });
+    } catch (_) { /* notifications blocked by the system: the badge and the page toast remain */ }
+  }
+  return fresh;
+}
+
+chrome.notifications.onClicked.addListener((id) => {
+  if (!String(id).startsWith('lisa-usage-')) return;
+  chrome.tabs.create({ url: LISA_GATEWAY_PAGE });
+  chrome.notifications.clear(id);
+});
+
+chrome.storage.local.get(['lisaUsageBadge']).then(({ lisaUsageBadge: b }) => {
+  if (!b) return;
+  if (Date.parse(b.until) > Date.now()) lisaUsageBadge(b.level, b.tip, b.until);
+  else lisaUsageBadge(0);
+}).catch(() => {});
+
+// Turning the report or the warnings off clears the badge at once.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'sync') return;
+  const off = (changes.gatewayUsageReport && changes.gatewayUsageReport.newValue !== true) ||
+    (changes.gatewayUsageAlerts && changes.gatewayUsageAlerts.newValue === false);
+  if (off) { lisaUsageBadge(0); chrome.storage.local.remove(['lisaUsageAlerted']); }
+});
+
 const SHIELD_HANDOFF_TTL_MS = 2 * 60 * 1000;
 
 async function openInferenceShield(text, source, fromTab) {

@@ -104,6 +104,14 @@ This is a raw Chrome extension — no bundler, no transpiler. All JS is vanilla 
   Railway address; both in the CSP connect-src, no host permission: the gateway allows extension origins by CORS).
   Unchanged values are not resent for 30 min; last result in `lisaUsageLast` (chrome.storage.local) for the popup.
   Console: `[LISA] Claude usage: …`. Confirmed live by Amar 2026-12-04 (five_hour 30%, seven_day 18% → sent).
+  **Warnings** (`lisaUsageAlerts` in the service worker, setting `gatewayUsageAlerts`, on unless false): every report's
+  answer carries the gateway's forecast per limit (green / yellow = runs out before the reset / red = within 24 h /
+  blocked). From 50% used (or blocked; early bursts make the pace look alarming): toolbar badge "!" (amber/red, title =
+  the warning; `lisaUsageBadge` in storage.local with the limit's reset time, restored on worker start, cleared after
+  the reset), and once per level per period (`lisaUsageAlerted`, key `<auto key>|<resets_at>`) a desktop notification
+  (`notifications` was already a permission; click opens the gateway) and a card at the top right of the claude.ai page
+  (`#lisa-usage-alert` in claude-usage-report.js; amber hides after 30 s, red stays). Texts built in the worker with
+  `lisaT` (strings + 2 patterns in every language file).
   Upload ready 2026-12-04: `LISA_CHANGELOG['0.53.5']` (one line, in every language file), store text
   `docs/CWS_DESCRIPTION_0.53.5.txt` (also drops backend features removed 2026-11-08: GLiNER/fastcoref, salience
   routing, entity aliasing, search by meaning), one PRIVACY sentence added to every `docs/cws-listings/*.txt`.

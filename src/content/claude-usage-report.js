@@ -44,6 +44,50 @@
     return out.slice(0, 8);
   }
 
+  const tr = (t) => (typeof lisaT === 'function' ? lisaT(t) : t);
+
+  // A warning from the service worker (texts already in the interface language): one card at the top right,
+  // amber for "runs out before the reset", red for "within 24 h" or "reached". The amber one hides after 30 s.
+  function showAlert(a) {
+    try {
+      const old = document.getElementById('lisa-usage-alert');
+      if (old) old.remove();
+      const red = a.level >= 2;
+      const box = document.createElement('div');
+      box.id = 'lisa-usage-alert';
+      box.className = 'lisa-usage-alert';
+      box.setAttribute('data-lisa-no-translate', '');
+      box.setAttribute('role', 'alert');
+      if (typeof lisaI18nDir === 'function') box.dir = lisaI18nDir();
+      box.style.cssText = 'position:fixed;top:64px;right:20px;z-index:2147483646;max-width:340px;padding:12px 14px;' +
+        'background:#0f172a;color:#e2e8f0;border:1px solid ' + (red ? '#dc2626' : '#f59e0b') + ';border-left-width:4px;' +
+        'border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);font:13px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;';
+      const title = document.createElement('div');
+      title.style.cssText = 'font-weight:600;margin-bottom:4px;padding-right:18px;color:' + (red ? '#fca5a5' : '#fcd34d');
+      title.textContent = '📊 ' + a.title;
+      const body = document.createElement('div');
+      body.textContent = a.body;
+      const row = document.createElement('div');
+      row.style.cssText = 'margin-top:8px;';
+      const link = document.createElement('a');
+      link.href = 'https://gateway.sat-chain.com';
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = tr('Open LISA Gateway');
+      link.style.cssText = 'color:#93c5fd;text-decoration:underline;';
+      row.appendChild(link);
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.textContent = '×';
+      close.setAttribute('aria-label', tr('Close'));
+      close.style.cssText = 'position:absolute;top:6px;right:8px;background:none;border:0;color:#94a3b8;font-size:18px;cursor:pointer;line-height:1;';
+      close.onclick = () => box.remove();
+      box.append(title, body, row, close);
+      document.body.appendChild(box);
+      if (!red) setTimeout(() => box.remove(), 30000);
+    } catch (_) { /* never break the page */ }
+  }
+
   async function check(force) {
     if (busy || (!force && document.visibilityState !== 'visible')) return;
     if (!force && Date.now() - last < EVERY_MS) return;
@@ -61,6 +105,12 @@
       const res = await chrome.runtime.sendMessage({ action: 'lisaClaudeUsage', limits });
       console.log('[LISA] Claude usage: ' + limits.map(l => l.key + ' ' + l.utilization + '%').join(', ') + ' → ' +
         (res && res.ok ? (res.skipped ? 'unchanged' : 'sent to LISA Gateway') : 'not sent (' + ((res && res.error) || '?') + ')'));
+      const alerts = (res && Array.isArray(res.alerts)) ? res.alerts : [];
+      if (alerts.length) {
+        const top = alerts.reduce((a, b) => (b.level > a.level ? b : a));
+        console.log('[LISA] Claude usage warning: ' + top.title + ' (' + top.status + ')');
+        showAlert(top);
+      }
     } catch (_) {
       // Fail silently: never break the page (extension reloaded, offline…).
     } finally {

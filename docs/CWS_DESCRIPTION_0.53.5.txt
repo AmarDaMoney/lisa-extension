@@ -18,7 +18,7 @@ Install LISA, open an AI chat, click the LISA button, and hand the file to a dif
 🔹🔹🔹
 
 ⚡ NEW in v0.53.5
-• LISA Gateway (optional, off by default, free preview): if you use Claude with a subscription, LISA can send the usage percentages claude.ai shows you (5-hour session, weekly limits) to LISA Gateway. It works out, at your current pace, when you will reach a limit and warns you before it stops your work. Only the percentages and reset times are sent, never your conversations. Turn it on in Settings → LISA Gateway (needs a LISA key).
+• LISA Gateway (optional, off by default, free preview): if you use Claude with a subscription, LISA can send the usage percentages claude.ai shows you (5-hour session, weekly limits) to LISA Gateway. It works out, at your current pace, when you will reach a limit, and LISA warns you before it stops your work: a note on the claude.ai page, a badge on the LISA icon and a desktop notification. Only the percentages and reset times are sent, never your conversations. Turn it on in Settings → LISA Gateway (needs a LISA key).
 
 ⚡ RECENT (v0.53.3 and v0.53.4)
 • A smaller floating button: drag it anywhere, LISA remembers the spot on each site.

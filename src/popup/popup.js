@@ -1828,12 +1828,17 @@ class LISAPopup {
     try {
       const toggle = document.getElementById('gatewayUsageToggle');
       const status = document.getElementById('gatewayUsageStatus');
+      const alerts = document.getElementById('gatewayAlertsToggle');
       if (!toggle || !status) return;
       const show = async () => {
-        const { gatewayUsageReport, licenseKey } = await chrome.storage.sync.get(['gatewayUsageReport', 'licenseKey']);
+        const { gatewayUsageReport, gatewayUsageAlerts, licenseKey } = await chrome.storage.sync.get(['gatewayUsageReport', 'gatewayUsageAlerts', 'licenseKey']);
         const { lisaUsageLast } = await chrome.storage.local.get(['lisaUsageLast']);
         toggle.checked = gatewayUsageReport === true;
         toggle.disabled = !licenseKey;
+        if (alerts) {
+          alerts.checked = gatewayUsageAlerts !== false;  // on unless turned off
+          alerts.disabled = !licenseKey || !toggle.checked;
+        }
         if (!licenseKey) status.textContent = 'Add your LISA key to use this.';
         else if (!toggle.checked) status.textContent = '';
         else if (lisaUsageLast && lisaUsageLast.at) {
@@ -1845,6 +1850,9 @@ class LISAPopup {
         toggle.addEventListener('change', async () => {
           await chrome.storage.sync.set({ gatewayUsageReport: toggle.checked });
           show();
+        });
+        if (alerts) alerts.addEventListener('change', async () => {
+          await chrome.storage.sync.set({ gatewayUsageAlerts: alerts.checked });
         });
       }
       await show();

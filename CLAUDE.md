@@ -96,6 +96,14 @@ This is a raw Chrome extension — no bundler, no transpiler. All JS is vanilla 
 
 - **Branch strategy:** `main` is the release branch (pushed to Chrome Web Store). Feature work goes on `feature/*` branches.
 - **Version bumps:** Update `manifest.json` → `"version"` field. Follow semver-ish: patch for fixes, minor for features. Keep it at the *next unreleased* Chrome Web Store version — don't bump per commit (e.g. CWS has 0.52.9 → stay on 0.53.0 until that ships).
+- **0.53.5 (next, not submitted): Claude usage → LISA Gateway** (opt-in, Settings → "📊 LISA Gateway", `gatewayUsageReport`
+  in chrome.storage.sync, needs a `licenseKey`). `src/content/claude-usage-report.js` (claude.ai/* entry) reads claude.ai's
+  own `/api/organizations/<org>/usage` (`five_hour`, `seven_day`, `seven_day_<model>`: `{utilization, resets_at}`) every
+  10 min while a claude.ai tab is visible, and the service worker (`lisaReportClaudeUsage`) posts the percentages to
+  the gateway's `POST /v1/usage/auto` with `X-License-Key` (`LISA_GATEWAY_ORIGINS`: gateway.sat-chain.com, then the
+  Railway address; both in the CSP connect-src, no host permission: the gateway allows extension origins by CORS).
+  Unchanged values are not resent for 30 min; last result in `lisaUsageLast` (chrome.storage.local) for the popup.
+  Console: `[LISA] Claude usage: …`. The usage endpoint's shape is from public knowledge, to be confirmed live.
 - **0.53.4 live in the Chrome Web Store since 2026-11-21** (`main` fast-forwarded, backend `/api/version` = 0.53.4): the floating button is **compact** (a 44 px icon, "Export to LISA" slides
   out on hover) and **draggable** (a move under 6 px is still a click; `lisaFabPos` in chrome.storage.local per hostname,
   `{right,bottom}` on the right half of the window, `{left,bottom}` on the left half so the icon stays put when the label

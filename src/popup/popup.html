@@ -556,6 +556,19 @@
 
         <div class="settings-divider"></div>
 
+        <section class="settings-section">
+          <h3>📊 LISA Gateway</h3>
+          <p class="settings-desc">Sends the usage percentages claude.ai shows (5-hour session, weekly) to LISA Gateway, which warns you before a limit stops your work. Only the percentages and reset times, never your conversations. Needs a LISA key.</p>
+          <label class="acm-platform-option">
+            <input type="checkbox" id="gatewayUsageToggle" />
+            Send my Claude usage to LISA Gateway
+          </label>
+          <p id="gatewayUsageStatus" class="settings-desc" style="margin-top: 6px;"></p>
+          <a href="https://gateway.sat-chain.com" target="_blank" rel="noopener" class="settings-desc">Open LISA Gateway</a>
+        </section>
+
+        <div class="settings-divider"></div>
+
         <section class="settings-section" >
           <h3>🗑️ Reset</h3>
           <p class="settings-desc">Clear all local data and start fresh.</p>

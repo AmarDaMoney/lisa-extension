@@ -1583,6 +1583,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
+  // Claude usage → LISA Gateway (src/content/claude-usage-report.js; opt-in setting, a key needed).
+  if (request.action === 'lisaUsageReportEnabled') {
+    lisaUsageReportEnabled().then((enabled) => sendResponse({ enabled }), () => sendResponse({ enabled: false }));
+    return true;
+  }
+  if (request.action === 'lisaClaudeUsage') {
+    if (sender.id !== chrome.runtime.id) { sendResponse({ ok: false }); return false; }
+    lisaReportClaudeUsage(request.limits).then(sendResponse, (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+    return true;
+  }
+
   if (request.action === 'getGoogleAuthToken') {
     if (sender.id !== chrome.runtime.id) {
       sendResponse({ token: null });
@@ -2250,6 +2261,55 @@ function detectSourcePlatform(sourceUrl) {
 const SHIELD_ORIGIN = 'https://shield.sat-chain.com';
 const LISA_SW_API_ORIGIN = 'https://api.sat-chain.com';  // same backend as stripe-config.js's LISA_API_ORIGIN
 const SHIELD_APP_URL = SHIELD_ORIGIN + '/app';
+
+// LISA Gateway (budget meter + handoff checkpoints, same LISA key). The Railway address is the fallback
+// while the custom domain's certificate is new. Both are in the manifest's connect-src; no host permission
+// is needed: the gateway answers extension origins with CORS.
+const LISA_GATEWAY_ORIGINS = ['https://gateway.sat-chain.com', 'https://lisa-gateway-production.up.railway.app'];
+const LISA_USAGE_RESEND_MS = 30 * 60 * 1000;
+
+async function lisaUsageReportEnabled() {
+  const r = await chrome.storage.sync.get(['gatewayUsageReport', 'licenseKey']);
+  return r.gatewayUsageReport === true && !!r.licenseKey;
+}
+
+// Only the percentages and reset times go out, with the key in a header (never in the URL). An unchanged
+// report is not resent for 30 minutes. The result is kept for the popup's "Last sent" line.
+async function lisaReportClaudeUsage(limits) {
+  if (!(await lisaUsageReportEnabled())) return { ok: false, error: 'off' };
+  const { licenseKey } = await chrome.storage.sync.get(['licenseKey']);
+  const clean = (Array.isArray(limits) ? limits : []).slice(0, 8)
+    .filter(l => l && /^(five_hour|seven_day)(_[a-z0-9]+){0,4}$/.test(l.key) && Number.isFinite(Number(l.utilization)))
+    .map(l => ({ key: l.key, utilization: Math.max(0, Math.min(1000, Number(l.utilization))),
+      resets_at: typeof l.resets_at === 'string' ? l.resets_at.slice(0, 40) : null }));
+  if (!clean.length) return { ok: false, error: 'nothing to send' };
+  const sig = JSON.stringify(clean.map(l => [l.key, Math.round(l.utilization), l.resets_at]));
+  const { lisaUsageLast } = await chrome.storage.local.get(['lisaUsageLast']);
+  if (lisaUsageLast && lisaUsageLast.sig === sig && Date.now() - lisaUsageLast.at < LISA_USAGE_RESEND_MS) {
+    return { ok: true, skipped: true };
+  }
+  let tz = '';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { /* no zone */ }
+  const headers = { 'Content-Type': 'application/json', 'X-License-Key': licenseKey };
+  if (tz) headers['X-Timezone'] = tz;
+  let error = 'gateway unreachable';
+  for (const origin of LISA_GATEWAY_ORIGINS) {
+    try {
+      const r = await fetch(origin + '/v1/usage/auto', { method: 'POST', headers,
+        body: JSON.stringify({ source: 'claude.ai', limits: clean }) });
+      if (r.ok) {
+        const d = await r.json();
+        const plans = (d.plans || []).map(p => ({ name: String(p.name || ''), status: String(p.status || ''),
+          message: String(p.message || '') }));
+        await chrome.storage.local.set({ lisaUsageLast: { sig, at: Date.now(), plans } });
+        return { ok: true, plans };
+      }
+      error = 'HTTP ' + r.status;
+      if (r.status < 500) break;  // a refused key or report won't do better at the other address
+    } catch (_) { /* network: try the next address */ }
+  }
+  return { ok: false, error };
+}
 const SHIELD_HANDOFF_TTL_MS = 2 * 60 * 1000;
 
 async function openInferenceShield(text, source, fromTab) {

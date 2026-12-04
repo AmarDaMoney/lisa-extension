@@ -1791,6 +1791,7 @@ class LISAPopup {
     }
     
     this.loadAcmPreferences();
+    this.loadGatewayUsageSetting();
 
     document.getElementById('settingsModal').style.display = 'flex';
     this.trackEvent('settings_modal_opened');
@@ -1819,6 +1820,34 @@ class LISAPopup {
           chrome.storage.sync.set({ acmEnabled: toggle.checked });
         });
       }
+    } catch (_) {}
+  }
+
+  // Claude usage → LISA Gateway (src/content/claude-usage-report.js). Off by default; needs a key.
+  async loadGatewayUsageSetting() {
+    try {
+      const toggle = document.getElementById('gatewayUsageToggle');
+      const status = document.getElementById('gatewayUsageStatus');
+      if (!toggle || !status) return;
+      const show = async () => {
+        const { gatewayUsageReport, licenseKey } = await chrome.storage.sync.get(['gatewayUsageReport', 'licenseKey']);
+        const { lisaUsageLast } = await chrome.storage.local.get(['lisaUsageLast']);
+        toggle.checked = gatewayUsageReport === true;
+        toggle.disabled = !licenseKey;
+        if (!licenseKey) status.textContent = 'Add your LISA key to use this.';
+        else if (!toggle.checked) status.textContent = '';
+        else if (lisaUsageLast && lisaUsageLast.at) {
+          status.textContent = 'Last sent: ' + new Date(lisaUsageLast.at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+        } else status.textContent = 'Open or reload claude.ai: the first report goes out within a minute.';
+      };
+      if (!toggle.dataset.lisaBound) {
+        toggle.dataset.lisaBound = '1';
+        toggle.addEventListener('change', async () => {
+          await chrome.storage.sync.set({ gatewayUsageReport: toggle.checked });
+          show();
+        });
+      }
+      await show();
     } catch (_) {}
   }
 

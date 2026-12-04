@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "default_locale": "en",
-  "version": "0.53.4",
+  "version": "0.53.5",
   "description": "__MSG_extDescription__",
   "permissions": [
     "storage",
@@ -71,6 +71,7 @@
       ],
       "js": [
         "src/content/claude-api-capture.js",
+        "src/content/claude-usage-report.js",
         "src/content/claude-parser.js",
         "src/content/lisa-progressive.js",
         "src/shared/html-to-markdown.js",
@@ -366,7 +367,7 @@
     }
   ],
   "content_security_policy": {
-    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://api.sat-chain.com https://nexus.sat-chain.com https://lisa-web-backend-production.up.railway.app"
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://api.sat-chain.com https://nexus.sat-chain.com https://lisa-web-backend-production.up.railway.app https://gateway.sat-chain.com https://lisa-gateway-production.up.railway.app"
   },
   "icons": {
     "16": "public/icon16.png",

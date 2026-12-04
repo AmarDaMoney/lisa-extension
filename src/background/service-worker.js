@@ -2116,6 +2116,9 @@ function lisaMarkEarlyAdopter(details) {
 // Shown once in the popup after an update to that exact version. Plain text
 // (the popup inserts it as text); each line needs its entry in the language files.
 const LISA_CHANGELOG = {
+  '0.53.5': [
+    'New, optional: LISA Gateway warns you before a Claude usage limit stops your work (Settings → LISA Gateway)'
+  ],
   '0.53.4': [
     'The floating button is smaller: drag it anywhere, LISA remembers the spot on each site'
   ],

@@ -413,6 +413,7 @@ LISA_I18N.ko = {
     "The floating button is smaller: drag it anywhere, LISA remembers the spot on each site": "플로팅 버튼이 작아졌어요: 원하는 곳으로 끌어 놓으면 LISA가 사이트마다 위치를 기억해요",
     "Sends the usage percentages claude.ai shows (5-hour session, weekly) to LISA Gateway, which warns you before a limit stops your work. Only the percentages and reset times, never your conversations. Needs a LISA key.": "claude.ai에 표시되는 사용률(5시간 세션, 주간)을 LISA Gateway로 보내, 한도 때문에 작업이 멈추기 전에 알려 줍니다. 사용률과 초기화 시각만 보내며 대화는 절대 보내지 않습니다. LISA 키가 필요합니다.",
     "Send my Claude usage to LISA Gateway": "내 Claude 사용량을 LISA Gateway로 보내기",
+    "New, optional: LISA Gateway warns you before a Claude usage limit stops your work (Settings → LISA Gateway)": "새 기능(선택): Claude 사용 한도로 작업이 멈추기 전에 LISA Gateway가 알려 드립니다(설정 → LISA Gateway)",
     "Add your LISA key to use this.": "이 기능을 사용하려면 LISA 키를 추가하세요.",
     "Open or reload claude.ai: the first report goes out within a minute.": "claude.ai를 열거나 새로 고침하세요. 첫 보고는 1분 안에 전송됩니다.",
     "Open LISA Gateway": "LISA Gateway 열기",

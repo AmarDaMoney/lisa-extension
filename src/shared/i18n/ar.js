@@ -414,6 +414,7 @@ LISA_I18N.ar = {
     "The floating button is smaller: drag it anywhere, LISA remembers the spot on each site": "الزر العائم أصغر الآن: اسحبه إلى أي مكان، وتتذكر LISA موضعه في كل موقع",
     "Sends the usage percentages claude.ai shows (5-hour session, weekly) to LISA Gateway, which warns you before a limit stops your work. Only the percentages and reset times, never your conversations. Needs a LISA key.": "يرسل نسب الاستخدام التي يعرضها claude.ai (جلسة 5 ساعات، أسبوعي) إلى LISA Gateway، الذي ينبهك قبل أن يوقف حدٌّ عملك. النسب وأوقات إعادة التعيين فقط، وليس محادثاتك أبدًا. يتطلب مفتاح LISA.",
     "Send my Claude usage to LISA Gateway": "إرسال استخدامي لـ Claude إلى LISA Gateway",
+    "New, optional: LISA Gateway warns you before a Claude usage limit stops your work (Settings → LISA Gateway)": "جديد واختياري: ينبّهك LISA Gateway قبل أن يوقف حدُّ استخدام Claude عملك (الإعدادات ← LISA Gateway)",
     "Add your LISA key to use this.": "أضف مفتاح LISA لاستخدام هذا الخيار.",
     "Open or reload claude.ai: the first report goes out within a minute.": "افتح claude.ai أو أعد تحميله: يُرسل التقرير الأول خلال دقيقة.",
     "Open LISA Gateway": "فتح LISA Gateway",

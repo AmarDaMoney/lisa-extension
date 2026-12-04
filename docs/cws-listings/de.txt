@@ -15,7 +15,7 @@ Funktioniert auf 12 KI-Plattformen: Claude, ChatGPT, Gemini, Grok, Mistral, Deep
 Ein Schlüssel und ein Guthaben für die Erweiterung, LISA Nexus (Web-Bibliothek und KI-Komprimierung) und Inference Shield (prüft, ob ein Text deine Technologie verrät, bevor du ihn veröffentlichst).
 
 🔒 DATENSCHUTZ
-Deine Bibliothek bleibt in deinem Browser. Text verlässt ihn nur, wenn du eine Online-Funktion wählst (KI-Komprimierung, Synchronisierung mit LISA Nexus, Inference Shield).
+Deine Bibliothek bleibt in deinem Browser. Text verlässt ihn nur, wenn du eine Online-Funktion wählst (KI-Komprimierung, Synchronisierung mit LISA Nexus, Inference Shield). LISA Gateway, optional (standardmäßig aus): nur Claudes Nutzungsprozente und Rücksetzzeiten, nie deine Unterhaltungen.
 
 💰 PREISE
 • Kostenlos: alles, was LISA auf deinem Computer tut (Speichern, Komprimieren, Übergabe, Checkpoints, ☆ Sterne), unbegrenzt, auf allen 12 Plattformen, mit einer Bibliothek für 25 Unterhaltungen.

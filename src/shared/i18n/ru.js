@@ -413,6 +413,7 @@ LISA_I18N.ru = {
     "The floating button is smaller: drag it anywhere, LISA remembers the spot on each site": "Плавающая кнопка стала меньше: перетащите её куда угодно, LISA запомнит место на каждом сайте",
     "Sends the usage percentages claude.ai shows (5-hour session, weekly) to LISA Gateway, which warns you before a limit stops your work. Only the percentages and reset times, never your conversations. Needs a LISA key.": "Отправляет в LISA Gateway проценты использования, которые показывает claude.ai (5-часовая сессия, неделя), чтобы предупредить вас до того, как лимит остановит работу. Только проценты и время сброса, никогда ваши разговоры. Нужен ключ LISA.",
     "Send my Claude usage to LISA Gateway": "Отправлять моё использование Claude в LISA Gateway",
+    "New, optional: LISA Gateway warns you before a Claude usage limit stops your work (Settings → LISA Gateway)": "Новое, по желанию: LISA Gateway предупредит, прежде чем лимит использования Claude остановит вашу работу (Настройки → LISA Gateway)",
     "Add your LISA key to use this.": "Добавьте ключ LISA, чтобы использовать эту функцию.",
     "Open or reload claude.ai: the first report goes out within a minute.": "Откройте или перезагрузите claude.ai: первый отчёт уйдёт в течение минуты.",
     "Open LISA Gateway": "Открыть LISA Gateway",

@@ -104,6 +104,10 @@ This is a raw Chrome extension — no bundler, no transpiler. All JS is vanilla 
   Railway address; both in the CSP connect-src, no host permission: the gateway allows extension origins by CORS).
   Unchanged values are not resent for 30 min; last result in `lisaUsageLast` (chrome.storage.local) for the popup.
   Console: `[LISA] Claude usage: …`. Confirmed live by Amar 2026-12-04 (five_hour 30%, seven_day 18% → sent).
+  Upload ready 2026-12-04: `LISA_CHANGELOG['0.53.5']` (one line, in every language file), store text
+  `docs/CWS_DESCRIPTION_0.53.5.txt` (also drops backend features removed 2026-11-08: GLiNER/fastcoref, salience
+  routing, entity aliasing, search by meaning), one PRIVACY sentence added to every `docs/cws-listings/*.txt`.
+  No new permission (CSP connect-src only). Privacy policy section 4.5 is on the backend branch, not deployed.
 - **0.53.4 live in the Chrome Web Store since 2026-11-21** (`main` fast-forwarded, backend `/api/version` = 0.53.4): the floating button is **compact** (a 44 px icon, "Export to LISA" slides
   out on hover) and **draggable** (a move under 6 px is still a click; `lisaFabPos` in chrome.storage.local per hostname,
   `{right,bottom}` on the right half of the window, `{left,bottom}` on the left half so the icon stays put when the label

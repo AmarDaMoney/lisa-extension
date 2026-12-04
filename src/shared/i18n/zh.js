@@ -413,6 +413,7 @@ LISA_I18N.zh = {
     "The floating button is smaller: drag it anywhere, LISA remembers the spot on each site": "悬浮按钮变小了：可拖到任意位置，LISA 会记住它在每个网站上的位置",
     "Sends the usage percentages claude.ai shows (5-hour session, weekly) to LISA Gateway, which warns you before a limit stops your work. Only the percentages and reset times, never your conversations. Needs a LISA key.": "将 claude.ai 显示的用量百分比（5 小时会话、每周）发送到 LISA Gateway，在限额中断你的工作之前提醒你。只发送百分比和重置时间，绝不发送你的对话。需要 LISA 密钥。",
     "Send my Claude usage to LISA Gateway": "将我的 Claude 用量发送到 LISA Gateway",
+    "New, optional: LISA Gateway warns you before a Claude usage limit stops your work (Settings → LISA Gateway)": "新增（可选）：在 Claude 用量限制打断您的工作之前，LISA Gateway 会提醒您（设置 → LISA Gateway）",
     "Add your LISA key to use this.": "添加你的 LISA 密钥即可使用此功能。",
     "Open or reload claude.ai: the first report goes out within a minute.": "打开或重新加载 claude.ai：第一次报告会在一分钟内发出。",
     "Open LISA Gateway": "打开 LISA Gateway",

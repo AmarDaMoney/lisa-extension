@@ -409,6 +409,7 @@ LISA_I18N.es = {
     "The floating button is smaller: drag it anywhere, LISA remembers the spot on each site": "El botón flotante es más pequeño: arrástralo donde quieras, LISA recuerda el lugar en cada sitio",
     "Sends the usage percentages claude.ai shows (5-hour session, weekly) to LISA Gateway, which warns you before a limit stops your work. Only the percentages and reset times, never your conversations. Needs a LISA key.": "Envía a LISA Gateway los porcentajes de uso que muestra claude.ai (sesión de 5 horas, semanal), que te avisa antes de que un límite detenga tu trabajo. Solo los porcentajes y las horas de reinicio, nunca tus conversaciones. Requiere una clave LISA.",
     "Send my Claude usage to LISA Gateway": "Enviar mi uso de Claude a LISA Gateway",
+    "New, optional: LISA Gateway warns you before a Claude usage limit stops your work (Settings → LISA Gateway)": "Nuevo, opcional: LISA Gateway le avisa antes de que un límite de uso de Claude detenga su trabajo (Ajustes → LISA Gateway)",
     "Add your LISA key to use this.": "Añade tu clave LISA para usar esta opción.",
     "Open or reload claude.ai: the first report goes out within a minute.": "Abre o recarga claude.ai: el primer envío sale en un minuto.",
     "Open LISA Gateway": "Abrir LISA Gateway",

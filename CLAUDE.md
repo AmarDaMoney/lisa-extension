@@ -119,8 +119,8 @@ This is a raw Chrome extension — no bundler, no transpiler. All JS is vanilla 
   **After the 0.53.5 upload (2026-12-12, not in the submitted package):** the version shown in the popup header and
   written into exports was typed by hand ("0.53.4" in five places, so 0.53.5 showed v0.53.4); all now read
   `chrome.runtime.getManifest().version` (`LISA_VERSION` in the service worker). The Gateway settings: the warnings box is
-  indented under the report box (it needs the report) and long labels wrap beside their box (`.gateway-option`). Ship
-  with the next upload: bump the manifest to 0.53.6 once 0.53.5 is live.
+  indented under the report box (it needs the report) and long labels wrap beside their box (`.gateway-option`). **0.53.6 (2026-12-12, package built)** = those two fixes; "What's new" now shows the lists of
+  every version since the one the user had (0.53.4 → 0.53.6 still shows 0.53.5's Gateway line); no list of its own.
 - **0.53.4 live in the Chrome Web Store since 2026-11-21** (`main` fast-forwarded, backend `/api/version` = 0.53.4): the floating button is **compact** (a 44 px icon, "Export to LISA" slides
   out on hover) and **draggable** (a move under 6 px is still a click; `lisaFabPos` in chrome.storage.local per hostname,
   `{right,bottom}` on the right half of the window, `{left,bottom}` on the left half so the icon stays put when the label

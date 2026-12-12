@@ -2148,14 +2148,19 @@ chrome.runtime.onInstalled.addListener((details) => {
     }
   });
   
-  // "What's new" after an update (not a fresh install): only for a version that has
-  // its own list in LISA_CHANGELOG. (It used to show one hard-coded list from an
-  // old release on every minor update.) Write the next version's list here.
+  // "What's new" after an update (not a fresh install): the lists of every version after the
+  // one the user had, up to this one, newest first (someone going 0.53.4 -> 0.53.6 still sees
+  // 0.53.5's list). A version without a list adds nothing. (It used to show one hard-coded list
+  // from an old release on every minor update.) Write the next version's list here.
   if (details.reason === 'update') {
     lisaMarkEarlyAdopter(details);
     const currentVersion = chrome.runtime.getManifest().version;
-    const changelog = LISA_CHANGELOG[currentVersion];
-    if (changelog && details.previousVersion !== currentVersion) {
+    const prev = details.previousVersion;
+    const changelog = prev ? Object.keys(LISA_CHANGELOG)
+      .filter(v => lisaVersionBefore(prev, v) && !lisaVersionBefore(currentVersion, v))
+      .sort((a, b) => (lisaVersionBefore(a, b) ? 1 : -1))
+      .flatMap(v => LISA_CHANGELOG[v]) : [];
+    if (changelog.length && prev !== currentVersion) {
       chrome.storage.local.set({ showWhatsNew: true, updatedToVersion: currentVersion, changelog });
       console.debug('[LISA] Update detected:', details.previousVersion, '->', currentVersion);
     } else {

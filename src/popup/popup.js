@@ -2895,5 +2895,9 @@ class LISAPopup {
 
 // Initialize popup when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
+  try {
+    const v = document.getElementById('lisaVersionLabel');
+    if (v) v.textContent = 'v' + chrome.runtime.getManifest().version;
+  } catch (e) { /* keep the label written in popup.html */ }
   new LISAPopup();
 });

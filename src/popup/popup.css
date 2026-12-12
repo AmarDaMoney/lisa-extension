@@ -1891,6 +1891,25 @@ input:checked + .toggle-slider:before {
   accent-color: #6366f1;
 }
 
+/* LISA Gateway: the warnings are a sub-option of sending the usage (they need the gateway's answer), so the
+   second box sits indented under the first; long labels wrap beside their box, not around it. */
+.gateway-option {
+  align-items: flex-start;
+  margin-top: 6px;
+  line-height: 1.35;
+}
+.gateway-option input[type="checkbox"] {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.gateway-sub-option {
+  margin-left: 22px;
+}
+.gateway-option:has(input:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
 /* "On this page": the floating button's actions in the popup */
 .page-actions {
   margin-top: 10px;

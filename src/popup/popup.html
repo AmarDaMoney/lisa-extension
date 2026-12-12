@@ -25,7 +25,7 @@
         <span id="userTier" class="tier-badge">Free</span>
         <span id="creditBalance" class="tier-badge" style="display: none; background: var(--accent, #6366f1); cursor: pointer;" title="Your PAYG credit balance">💳 <span id="creditCount">0</span> credits</span>
         <button id="upgradeBtn" class="tier-badge upgrade-badge" style="display: none;">⭐ Keep my context</button>
-        <span class="version">v0.53.4</span>
+        <span class="version" id="lisaVersionLabel">v0.53.5</span>
       </div>
     </header>
 
@@ -559,13 +559,13 @@
         <section class="settings-section">
           <h3>📊 LISA Gateway</h3>
           <p class="settings-desc">Sends the usage percentages claude.ai shows (5-hour session, weekly) to LISA Gateway, which warns you before a limit stops your work. Only the percentages and reset times, never your conversations. Needs a LISA key.</p>
-          <label class="acm-platform-option">
+          <label class="acm-platform-option gateway-option">
             <input type="checkbox" id="gatewayUsageToggle" />
-            Send my Claude usage to LISA Gateway
+            <span>Send my Claude usage to LISA Gateway</span>
           </label>
-          <label class="acm-platform-option">
+          <label class="acm-platform-option gateway-option gateway-sub-option">
             <input type="checkbox" id="gatewayAlertsToggle" />
-            Warn me before a limit stops my work (on the page, on the LISA icon and as a desktop notification)
+            <span>Warn me before a limit stops my work (on the page, on the LISA icon and as a desktop notification)</span>
           </label>
           <p id="gatewayUsageStatus" class="settings-desc" style="margin-top: 6px;"></p>
           <a href="https://gateway.sat-chain.com" target="_blank" rel="noopener" class="settings-desc">Open LISA Gateway</a>

@@ -49,15 +49,15 @@ selection": the file downloads from the page and the card shows. Translations: e
 
 ## Before upload (order matters)
 
-1. **Inference Shield**: deploy the `app.html` change (Inference-Shield, branch `claude/focused-ptolemy-i4j4f0`): the
+1. ✅ **Done 2026-12-23 (live, confirmed by Amar).** **Inference Shield**: deploy the `app.html` change (Inference-Shield, branch `claude/focused-ptolemy-i4j4f0`): the
    page asks LISA for the hand-off. Old extensions keep working (the page still accepts the old bridge's message).
    Without it, "Check with Inference Shield" from 0.53.7 opens Shield with an empty box.
-2. **Backend CORS** (only for testing unpacked): the backend accepts calls from the store extension id only. An unpacked
+2. ✅ **Done 2026-12-23 (live, checked).** **Backend CORS** (only for testing unpacked): the backend accepts calls from the store extension id only. An unpacked
    copy has another id, so license, credits and sync fail when Amar tests unpacked. Change: allow any extension origin
    (`chrome-extension://[a-p]{32}`, as LISA Gateway already does). The store build doesn't need it.
 3. Amar tests unpacked: welcome page (pick 2–3 sites, accept Chrome's prompt), the LISA button on them, popup banner on
    a site not picked, Settings → AI sites Remove/Enable, a Handoff to a picked and to an unpicked site, right-click save,
-   Check with Inference Shield (after step 1), Gateway warnings toggle (asks for notifications).
+   Check with Inference Shield (an unpacked copy: first run `localStorage.setItem('lisaExtensionId', '<its id>')` in the Shield page's console and reload), Gateway warnings toggle (asks for notifications).
 4. Upload. In the Developer Dashboard → Privacy practices: remove the justifications for `downloads`,
    `notifications` (now optional) and the LISA host permissions; justify the optional host permissions:
    > Optional: LISA asks for an AI site (claude.ai, chatgpt.com, …) only when the user enables it, to read the

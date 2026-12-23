@@ -1,4 +1,7 @@
-# 0.54.0 plan: ask for each site when it is needed (2026-12-23)
+# 0.53.7: ask for each site when it is needed (planned and built 2026-12-23)
+
+**Status:** built on `claude/focused-ptolemy-i4j4f0` (Amar: it ships as 0.53.7, not 0.54.0). What was built and
+tested, and what differs from the plan below: `docs/CWS_0.53.7.md`.
 
 Why: extension users told Amar that LISA asks for too much at install. Today Chrome shows, before anyone has
 used LISA: "Read and change your data on" 18 addresses (12 AI platforms, Copilot three times, claude.ai/code,
@@ -79,5 +82,5 @@ Before: 18 addresses + downloads + notifications. After: no site at all (with th
 - Store: privacy practices answers and the description's permission paragraph; 9 listings.
 - Tests: `node --check`, a Playwright run of the unpacked extension (first-run page, grant one site, the floating
   button appears only there, remove it), the update test above; then Amar on all 12 platforms, as for 0.53.2.
-- Version 0.54.0 (minor: new behaviour). `LISA_CHANGELOG['0.54.0']`: one line, e.g. "LISA now asks for each AI
+- Version 0.53.7 (Amar's choice). `LISA_CHANGELOG['0.53.7']`: one line, e.g. "LISA now asks for each AI
   site only when you want it there (Settings → Sites)".

@@ -372,6 +372,7 @@ class LISAPopup {
       }
 
       this.updatePlatformStatus(`✅ ${platform} detected`, true);
+      this.showSiteEnableBanner(url);
       document.getElementById('extractBtn').disabled = false;
       this.activeTabId = tab.id;
       this.activeTabUrl = tab.url;
@@ -472,6 +473,131 @@ class LISAPopup {
         this.extractConversation();
       }
     } catch (_) { /* no session storage: nothing pending */ }
+  }
+
+  // ---- 0.53.7: AI sites are enabled one at a time (optional host permissions) ----
+  // Granting happens here (a click in the popup or the welcome page: Chrome asks only after one). The
+  // service worker registers the site's scripts and adds LISA to its open tabs (permissions.onAdded), so
+  // it works even when Chrome's prompt closes the popup.
+  async siteGranted(site) {
+    for (const o of site.origins) {
+      try { if (await chrome.permissions.contains({ origins: [o] })) return true; } catch (_) {}
+    }
+    return false;
+  }
+
+  siteName(site) {
+    return site.label.replace(/ \(.*\)$/, '');
+  }
+
+  async enableSite(site) {
+    try {
+      return await chrome.permissions.request({ origins: site.origins });
+    } catch (e) {
+      console.debug('[LISA] Site permission request failed:', e && e.message);
+      return false;
+    }
+  }
+
+  async showSiteEnableBanner(url) {
+    const banner = document.getElementById('siteEnableBanner');
+    if (!banner || typeof lisaSiteForUrl !== 'function') return;
+    const id = lisaSiteForUrl(url);
+    const site = id && lisaSite(id);
+    if (!site || await this.siteGranted(site)) { banner.style.display = 'none'; return this.showReenableBanner(); }
+    const name = this.siteName(site);
+    const text = document.getElementById('siteEnableText');
+    const btn = document.getElementById('siteEnableBtn');
+    text.textContent = `LISA isn't enabled on ${name} yet. Enable it to get the floating button, Handoff and ☆ there.`;
+    btn.textContent = `Enable LISA on ${name}`;
+    btn.disabled = false;
+    btn.onclick = async () => {
+      btn.disabled = true;
+      const ok = await this.enableSite(site);
+      if (ok) {
+        text.textContent = `✅ LISA is on ${name} now. If the LISA button doesn't appear, reload the page.`;
+        btn.style.display = 'none';
+      } else {
+        text.textContent = `Not enabled. You can enable ${name} any time: Settings → AI sites.`;
+        btn.disabled = false;
+      }
+    };
+    banner.style.display = 'block';
+  }
+
+  // Once, after the update to 0.53.7: the sites Chrome dropped (HuggingChat, Meta AI, Poe) are offered back.
+  async showReenableBanner() {
+    const banner = document.getElementById('siteEnableBanner');
+    let lost = [];
+    try { lost = (await chrome.storage.local.get(['lisaReenableSites'])).lisaReenableSites || []; } catch (_) {}
+    const sites = [];
+    for (const id of lost) {
+      const site = lisaSite(id);
+      if (site && !(await this.siteGranted(site))) sites.push(site);
+    }
+    if (!sites.length) {
+      if (lost.length) chrome.storage.local.remove('lisaReenableSites');
+      return;
+    }
+    const names = sites.map((s) => this.siteName(s)).join(', ');
+    const text = document.getElementById('siteEnableText');
+    const btn = document.getElementById('siteEnableBtn');
+    text.textContent = `LISA now asks Chrome for each AI site. Do you use ${names}? Enable LISA there once to keep it.`;
+    btn.textContent = 'Enable them';
+    const later = document.createElement('button');
+    later.className = 'btn site-enable-later';
+    later.textContent = "I don't use them";
+    later.onclick = () => {
+      chrome.storage.local.remove('lisaReenableSites');
+      banner.style.display = 'none';
+    };
+    btn.after(later);
+    btn.onclick = async () => {
+      btn.disabled = true;
+      let ok = false;
+      try { ok = await chrome.permissions.request({ origins: sites.flatMap((s) => s.origins) }); } catch (_) {}
+      if (ok) {
+        chrome.storage.local.remove('lisaReenableSites');
+        text.textContent = `✅ LISA is on ${names} again.`;
+        btn.style.display = 'none';
+        later.remove();
+      } else {
+        btn.disabled = false;
+      }
+    };
+    banner.style.display = 'block';
+  }
+
+  async loadSiteList() {
+    const list = document.getElementById('siteList');
+    if (!list || typeof LISA_SITES === 'undefined') return;
+    const rows = [];
+    for (const site of LISA_SITES) {
+      const on = await this.siteGranted(site);
+      const row = document.createElement('div');
+      row.className = 'site-row';
+      const label = document.createElement('span');
+      label.textContent = site.label;
+      const state = document.createElement('span');
+      state.className = 'site-state' + (on ? ' on' : '');
+      state.textContent = on ? 'enabled' : 'not enabled';
+      label.appendChild(state);
+      const btn = document.createElement('button');
+      btn.className = on ? 'remove' : 'enable';
+      btn.textContent = on ? 'Remove' : 'Enable';
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        if (on) {
+          try { await chrome.permissions.remove({ origins: site.origins }); } catch (_) {}
+        } else {
+          await this.enableSite(site);
+        }
+        this.loadSiteList();
+      });
+      row.append(label, btn);
+      rows.push(row);
+    }
+    list.replaceChildren(...rows);
   }
 
   updatePlatformStatus(message, isActive) {
@@ -1579,29 +1705,27 @@ class LISAPopup {
     const dataBlob = new Blob([dataStr], { type: 'application/json' });
     const url = URL.createObjectURL(dataBlob);
 
-    chrome.downloads.download({
-      url: url,
-      filename: filename,
-      saveAs: true
-    }, (downloadId) => {
-      URL.revokeObjectURL(url);
-      
-      if (chrome.runtime.lastError) {
-        console.error('[LISA] Download error:', chrome.runtime.lastError);
-        this.showError('Download failed');
-        return;
-      }
-      
-      if (downloadId) {
-        this.updateUsageStats('export', limitCheck);
-        this.setupUI(); // Refresh button texts with new count
-        
-        this.trackEvent('download', { 
-          platform: platform, 
-          hasHash: !!this.compressedData.lisaHash 
-        });
-        
-      }
+    // 0.53.7: a link download (LISA no longer asks for the downloads permission). Chrome's own
+    // "Ask where to save each file" setting decides whether a dialog shows.
+    try {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (error) {
+      console.error('[LISA] Download error:', error);
+      this.showError('Download failed');
+      return;
+    }
+    this.updateUsageStats('export', limitCheck);
+    this.setupUI(); // Refresh button texts with new count
+    this.trackEvent('download', {
+      platform: platform,
+      hasHash: !!this.compressedData.lisaHash
     });
   }
   async saveToLibrary() {
@@ -1792,6 +1916,7 @@ class LISAPopup {
     
     this.loadAcmPreferences();
     this.loadGatewayUsageSetting();
+    this.loadSiteList();
 
     document.getElementById('settingsModal').style.display = 'flex';
     this.trackEvent('settings_modal_opened');
@@ -1839,20 +1964,29 @@ class LISAPopup {
           alerts.checked = gatewayUsageAlerts !== false;  // on unless turned off
           alerts.disabled = !licenseKey || !toggle.checked;
         }
+        const claudeOn = await chrome.permissions.contains({ origins: ['https://claude.ai/*'] }).catch(() => true);
         if (!licenseKey) status.textContent = 'Add your LISA key to use this.';
         else if (!toggle.checked) status.textContent = '';
+        else if (!claudeOn) status.textContent = 'Enable LISA on Claude first: Settings → AI sites.';
         else if (lisaUsageLast && lisaUsageLast.at) {
           status.textContent = 'Last sent: ' + new Date(lisaUsageLast.at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
         } else status.textContent = 'Open or reload claude.ai: the first report goes out within a minute.';
       };
       if (!toggle.dataset.lisaBound) {
         toggle.dataset.lisaBound = '1';
+        // Desktop notifications are optional since 0.53.7: asked when the warnings are switched on.
+        // Without them the warnings still show on the LISA icon and on the claude.ai page.
+        const askNotifications = () => {
+          try { chrome.permissions.request({ permissions: ['notifications'] }).catch(() => {}); } catch (_) {}
+        };
         toggle.addEventListener('change', async () => {
           await chrome.storage.sync.set({ gatewayUsageReport: toggle.checked });
+          if (toggle.checked && (!alerts || alerts.checked)) askNotifications();
           show();
         });
         if (alerts) alerts.addEventListener('change', async () => {
           await chrome.storage.sync.set({ gatewayUsageAlerts: alerts.checked });
+          if (alerts.checked) askNotifications();
         });
       }
       await show();

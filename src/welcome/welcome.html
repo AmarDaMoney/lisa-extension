@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome to LISA</title>
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+  <main class="card">
+    <header>
+      <img src="../../public/logo.png" alt="" width="56" height="56">
+      <div>
+        <h1>Welcome to LISA</h1>
+        <p class="sub">Your AI Chat Exporter / Library</p>
+      </div>
+    </header>
+
+    <section id="pick">
+      <h2>Which AI sites do you use?</h2>
+      <p>LISA asks Chrome for access only to the sites you pick. You can change this any time in LISA's Settings → AI sites.</p>
+      <div id="sites" class="sites"></div>
+      <button id="enable" class="primary" disabled>Enable LISA on these sites</button>
+      <p id="msg" class="msg" role="status"></p>
+      <p class="note">LISA reads a conversation only when you use it there: to export, compress, hand off or star a message. Your conversations stay in your browser unless you use a cloud feature (library sync, AI Compress, Inference Shield).</p>
+      <button id="skip" class="link">Skip for now</button>
+    </section>
+
+    <section id="done" hidden>
+      <h2>✅ LISA is ready</h2>
+      <p>Open one of your AI sites: the LISA button appears at the bottom right of the page. Reload a page that was already open.</p>
+      <div id="open" class="open"></div>
+      <p class="note">Another site later? Click the LISA icon on that site, or use Settings → AI sites.</p>
+    </section>
+  </main>
+
+  <script src="../shared/lisa-sites.js"></script>
+  <script src="../shared/i18n.js"></script>
+  <script src="../shared/i18n/fr.js"></script>
+  <script src="../shared/i18n/es.js"></script>
+  <script src="../shared/i18n/de.js"></script>
+  <script src="../shared/i18n/ar.js"></script>
+  <script src="../shared/i18n/ru.js"></script>
+  <script src="../shared/i18n/zh.js"></script>
+  <script src="../shared/i18n/ja.js"></script>
+  <script src="../shared/i18n/ko.js"></script>
+  <script src="../popup/popup-i18n.js"></script>
+  <script src="welcome.js"></script>
+</body>
+</html>

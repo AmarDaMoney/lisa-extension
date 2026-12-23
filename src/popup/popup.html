@@ -25,7 +25,7 @@
         <span id="userTier" class="tier-badge">Free</span>
         <span id="creditBalance" class="tier-badge" style="display: none; background: var(--accent, #6366f1); cursor: pointer;" title="Your PAYG credit balance">💳 <span id="creditCount">0</span> credits</span>
         <button id="upgradeBtn" class="tier-badge upgrade-badge" style="display: none;">⭐ Keep my context</button>
-        <span class="version" id="lisaVersionLabel">v0.53.6</span>
+        <span class="version" id="lisaVersionLabel">v0.53.7</span>
       </div>
     </header>
 
@@ -36,6 +36,12 @@
       <div class="disclaimer">
         <small>⚠️ <strong>Text only:</strong> Media files are not captured in compression</small>
       </div>
+    </div>
+
+    <!-- 0.53.7: this AI site isn't enabled yet (LISA asks for each site when it's wanted) -->
+    <div id="siteEnableBanner" class="site-enable" style="display: none;">
+      <p id="siteEnableText" class="site-enable-text"></p>
+      <button id="siteEnableBtn" class="btn btn-primary site-enable-btn"></button>
     </div>
 
     <!-- Main Actions -->
@@ -528,6 +534,14 @@
         <div class="settings-divider"></div>
 
         <section class="settings-section">
+          <h3>🌐 AI sites</h3>
+          <p class="settings-desc">LISA works only on the AI sites you enable here. Chrome asks you once for each one.</p>
+          <div id="siteList" class="site-list"></div>
+        </section>
+
+        <div class="settings-divider"></div>
+
+        <section class="settings-section">
           <h3>🧠 ACM — Context Management</h3>
           <p class="settings-desc">Select your preferred AI platforms for context handoff. Only compatible targets will be offered.</p>
 
@@ -608,6 +622,7 @@
   <script src="../shared/conversation-id.js"></script>
   <script src="../shared/checkpoint-detect.js"></script>
   <script src="../shared/export-builders.js"></script>
+  <script src="../shared/lisa-sites.js"></script>
   <script src="../shared/i18n.js"></script>
   <script src="../shared/i18n/fr.js"></script>
   <script src="../shared/i18n/es.js"></script>

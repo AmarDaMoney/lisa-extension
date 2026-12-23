@@ -1572,6 +1572,22 @@ class LISAFloatingButton {
     }
   }
 
+  // 0.53.7: LISA attaches a handoff only on an AI site the person enabled. For one that isn't, the
+  // service worker answers needsPermission before opening anything: the handoff is copied here while
+  // this page still has focus, then the tab opens and the person pastes it.
+  async _sendHandoff(msg) {
+    const first = await chrome.runtime.sendMessage(msg);
+    if (!first || !first.needsPermission) return first;
+    let copied = false;
+    try { await navigator.clipboard.writeText(msg.fileContent); copied = true; } catch (_) { /* no focus or refused */ }
+    try { await chrome.runtime.sendMessage({ ...msg, openOnly: true }); } catch (_) {}
+    this.showToast(copied
+      ? `LISA isn't enabled on ${first.label} yet. The handoff is copied: paste it there with Ctrl+V. To have it attached for you, click the LISA icon on that page and enable it.`
+      : `LISA isn't enabled on ${first.label} yet: click the LISA icon on that page to enable it, then hand off again.`, !copied);
+    if (copied) this._noteSuccess();
+    return { handled: true };
+  }
+
   // The checkpoint request, also copied by the popup ("On this page"). The section
   // labels stay in English whatever the conversation's language: checkpoint-detect.js
   // finds the reply by them.
@@ -1641,10 +1657,15 @@ Keep it tight — this is for continuity, not a report. Only include what matter
       huggingchat: 'HuggingChat', metaai: 'Meta AI', poe: 'Poe', claudecode: 'Claude Code'
     };
 
+    // Sites the person hasn't enabled in LISA (0.53.7) are marked: the handoff is copied, not attached.
+    let granted = null;
+    try { granted = (await chrome.runtime.sendMessage({ action: 'lisaSitesGranted' })).granted; } catch (_) {}
+    const siteOf = (p) => (p === 'claudecode' ? 'claude' : p);
     const allTargets = [
       { platform: currentPlatform, url: acm.NEW_CHAT_URLS[currentPlatform], label: `${platformNames[currentPlatform] || currentPlatform} (fresh session)` },
       ...targets.map(t => ({ ...t, label: (platformNames[t.platform] || t.platform) +
-        (t.status === 'untested' ? ' (untested)' : t.status === 'failing' ? ' (known issue)' : '') }))
+        (t.status === 'untested' ? ' (untested)' : t.status === 'failing' ? ' (known issue)' :
+          (granted && granted[siteOf(t.platform)] === false ? ' (not enabled)' : '')) }))
     ];
 
     const destPanel = document.createElement('div');
@@ -1746,9 +1767,10 @@ Keep it tight — this is for continuity, not a report. Only include what matter
         const md = '> LISA context handoff: the full conversation below, word for word. Read it, then continue from where it ends.\n\n'
           + this._conversationToMarkdown(conversation);
         this.showToast("Opening new tab and transferring context...");
-        const mdResult = await chrome.runtime.sendMessage({
+        const mdResult = await this._sendHandoff({
           action: 'acmHandoffToNewTab', url: targetUrl, fileContent: md, filename: safeName('md'), mimeType: 'text/markdown'
         });
+        if (mdResult && mdResult.handled) return;
         if (mdResult && mdResult.success) {
           if (!limitCheck.credits) await this.incrementFloatingLimit('handoff');
           const waits = mdResult.method === 'clipboard' || mdResult.method === 'pasteIntercept';
@@ -1879,13 +1901,14 @@ Keep it tight — this is for continuity, not a report. Only include what matter
       const filename = `${safeTitleCut}-lisa-${safePlatform}.json`;
       this.showToast("Opening new tab and transferring context...");
 
-      const injectResult = await chrome.runtime.sendMessage({
+      const injectResult = await this._sendHandoff({
         action: 'acmHandoffToNewTab',
         url: targetUrl,
         fileContent: JSON.stringify(payload, null, 2),
         filename,
         mimeType: 'application/json'
       });
+      if (injectResult && injectResult.handled) return;
 
       if (injectResult && injectResult.success) {
         if (!limitCheck.credits) await this.incrementFloatingLimit('handoff'); // paid with a credit → don't also use a free save

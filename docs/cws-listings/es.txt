@@ -15,7 +15,7 @@ Funciona en 12 plataformas de IA: Claude, ChatGPT, Gemini, Grok, Mistral, DeepSe
 Una sola clave y un solo saldo de créditos para la extensión, LISA Nexus (biblioteca web y compresión con IA) e Inference Shield (comprueba si un texto revela tu tecnología antes de publicarlo).
 
 🔒 PRIVACIDAD
-Tu biblioteca se queda en tu navegador. Un texto solo sale de él cuando eliges una función en línea (compresión con IA, sincronización con LISA Nexus, Inference Shield). LISA Gateway, opcional (desactivado por defecto): solo los porcentajes de uso de Claude y sus horas de reinicio, nunca tus conversaciones.
+Tu biblioteca se queda en tu navegador. Un texto solo sale de él cuando eliges una función en línea (compresión con IA, sincronización con LISA Nexus, Inference Shield). LISA Gateway, opcional (desactivado por defecto): solo los porcentajes de uso de Claude y sus horas de reinicio, nunca tus conversaciones. LISA solo pide a Chrome acceso a un sitio de IA cuando lo quieres allí: nada al instalar.
 
 💰 PRECIOS
 • Gratis: todo lo que LISA hace en tu ordenador (guardar, comprimir, transferir, puntos de control, estrellas ☆), sin límite, en las 12 plataformas, con una biblioteca de 25 conversaciones.

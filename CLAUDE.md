@@ -13,7 +13,7 @@ LISA is a Chrome Extension (Manifest V3) that captures, compresses, and exports 
 ## Architecture
 
 ```
-manifest.json                    ← MV3 manifest, all 13 content_script entries
+manifest.json                    ← MV3 manifest; no content_scripts since 0.53.7 (AI sites are optional)
 src/
   background/
     service-worker.js            ← Core engine (~1900 lines): LISACompressor, SnapshotManager,
@@ -49,6 +49,9 @@ src/
     html-to-markdown.js          ← HTML→Markdown converter used by content scripts
     export-builders.js           ← Export format builders (JSON, Markdown, etc.)
     snapshot-shim.js             ← Shared snapshot schema (loaded first by service worker)
+    lisa-sites.js                ← LISA_SITES: each AI site, its addresses and its scripts in load order (0.53.7)
+  welcome/
+    welcome.html/.js/.css        ← Opened once after install: "Which AI sites do you use?" (0.53.7)
 public/
   icon16.png, icon48.png, icon128.png
 ```
@@ -56,7 +59,7 @@ public/
 ## Key patterns
 
 ### Content script load order matters
-Each platform's content_scripts entry in `manifest.json` loads scripts in order. The typical sequence is:
+Each platform's entry in `LISA_SITES` (`src/shared/lisa-sites.js`; the manifest's content_scripts until 0.53.6) loads scripts in order. The typical sequence is:
 1. API capture script (if applicable — Claude, ChatGPT, Perplexity)
 2. Platform-specific parser
 3. `lisa-progressive.js` (live capture via MutationObserver)
@@ -90,12 +93,26 @@ This is a raw Chrome extension — no bundler, no transpiler. All JS is vanilla 
 - **Keep content scripts lightweight.** Heavy processing belongs in the service worker.
 - **WeakSet for DOM deduplication** — never use hash computation on DOM nodes; WeakSet is O(1) and GC-friendly.
 - **Fail silently in content scripts.** Wrap chrome.storage and chrome.runtime calls in try/catch — the extension must not break the host page.
-- **Respect load order** in manifest.json content_scripts entries.
+- **Respect load order** in the `LISA_SITES` entries (`src/shared/lisa-sites.js`).
 
 ## Ways of working
 
 - **Branch strategy:** `main` is the release branch (pushed to Chrome Web Store). Feature work goes on `feature/*` branches.
 - **Version bumps:** Update `manifest.json` → `"version"` field. Follow semver-ish: patch for fixes, minor for features. Keep it at the *next unreleased* Chrome Web Store version — don't bump per commit (e.g. CWS has 0.52.9 → stay on 0.53.0 until that ships).
+- **0.53.7 (built 2026-12-23, not uploaded): AI sites asked for one at a time** (users found the install request too
+  much: 18 addresses + downloads + notifications). Details, tests and the upload steps: `docs/CWS_0.53.7.md`. The AI
+  sites are `optional_host_permissions`; their scripts are registered by the service worker for the granted sites only
+  (`lisaSyncSites`, from `LISA_SITES`; on install/start/`permissions.onAdded|onRemoved`; open tabs get LISA at once,
+  `lisaInjectOpenTabs`). Granting: welcome page after install (`src/welcome/`), popup banner "Enable LISA on <site>"
+  (`showSiteEnableBanner`), Settings → 🌐 AI sites (`loadSiteList`). `notifications` is optional (asked with the Gateway
+  warnings; `chrome.notifications` is undefined until granted, so guard every use); right-click results show as a card
+  on the page (`showNotification(title, msg, tab)` via activeTab). No `downloads`: popup = link download, right-click
+  save = from the page. LISA's backend hosts are gone from the manifest (the backend's CORS allows the store id;
+  unpacked copies need the backend to allow their id). Shield: `externally_connectable`, the Shield page asks
+  (`onMessageExternal` `shieldHandoffTake`); `shield-bridge.js` removed. Handoff to a site not enabled: the worker
+  answers `needsPermission`, the FAB copies the handoff, then `openOnly` opens the tab. Update from 0.53.6 (tested):
+  the 8 sites that were host permissions stay granted; HuggingChat, Meta AI, Poe (content-script only) are lost and
+  offered back once in the popup (`lisaReenableSites`, `lisaCheckLostSites`).
 - **0.53.5 live in the Chrome Web Store (approved ~2026-12-05; `main` fast-forwarded to 5c35cd2 on 2026-12-12; backend
   `/api/version` was never set to it). **0.53.6 live since 2026-12-13** (`main` fast-forwarded, backend `/api/version` 0.53.6 deployed). Claude usage → LISA Gateway** (opt-in, Settings → "📊 LISA Gateway", `gatewayUsageReport`
   in chrome.storage.sync, needs a `licenseKey`). `src/content/claude-usage-report.js` (claude.ai/* entry) reads claude.ai's
@@ -181,7 +198,7 @@ This is a raw Chrome extension — no bundler, no transpiler. All JS is vanilla 
   page. Setting: Settings → Interface language (`uiLanguage` in chrome.storage.sync: auto = browser language).
   A new or changed English UI text needs its entry in each language file, or it shows in English. Mark user
   content `data-lisa-no-translate` (conversation titles). Adding a language: copy fr.js, add it to popup.html, the service worker's `importScripts`
-  and before lisa-floating-button.js in every manifest entry.
+  and before lisa-floating-button.js in every `LISA_SITES` entry and in `src/welcome/welcome.html`.
 - **Free model (Amar, 2026-10-25; ships in 0.53.2):** everything that runs in the browser is free and unlimited
   (Markdown, LISA-V, local compression, Handoff, checkpoints, ☆): `checkUsageLimits` (popup) and `checkFloatingLimit`
   (FAB) always allow, nothing counts (`updateUsageStats`, `incrementFloatingLimit`, `decrementFreePool` are no-ops;
@@ -216,11 +233,11 @@ This is a raw Chrome extension — no bundler, no transpiler. All JS is vanilla 
 
 ### Adding a new AI platform
 1. Create `src/content/{platform}-parser.js` following existing parser patterns
-2. Add a content_scripts entry in `manifest.json` with the correct URL match and script load order
+2. Add the site to `LISA_SITES` (`src/shared/lisa-sites.js`: addresses + scripts in load order) and to `lisaSiteForUrl()` there
 3. Add platform detection to `lisa-progressive.js` `_getMessageSelector()` and `_getConversationId()`
 4. Add platform detection to `acm-monitor.js` (same two methods)
 5. If the platform uses streaming, add an API capture script
-6. Add the host_permission to manifest.json
+6. Add its addresses to `optional_host_permissions` in manifest.json (never `host_permissions`: that warns at install), and to the welcome page's `NEW_CHAT`
 
 ### Modifying the floating button
 Edit `src/content/lisa-floating-button.js`. The button HTML, CSS, and JS are all in this one file. The ACM dot is inside the button element.
@@ -488,10 +505,14 @@ popup library (🛡 button, `checkSnapshotWithShield`). Text and sign-in never g
 in the URL: the service worker keeps `{text, source}` in
 `chrome.storage.session` under `shieldHandoff:<tabId>` (2 min, one-time) and
 gives it, plus the license key or a non-interactive Google token, only to
-`src/content/shield-bridge.js` running top-frame on `SHIELD_ORIGIN`, which
-`postMessage`s it to the page (same origin). Opening Shield is free; Shield
-charges on Run. Changing the Shield domain needs a manifest change (host
-permission + content script match) and a CWS update.
+(until 0.53.6) `src/content/shield-bridge.js` running top-frame on `SHIELD_ORIGIN`, which
+`postMessage`s it to the page (same origin). Since 0.53.7 there is no bridge
+script: the manifest's `externally_connectable` lets the Shield page ask the
+extension itself (`chrome.runtime.sendMessage(<extension id>, {action:
+'shieldHandoffTake'})`, answered by `onMessageExternal` for a top-level tab on
+`SHIELD_ORIGIN` only), so LISA needs no access to the Shield site. Opening Shield
+is free; Shield charges on Run. Changing the Shield domain needs a manifest change
+(`externally_connectable` match) and a CWS update.
 
 **Known pre-existing dead ends** (not from ACM work, found during a code
 audit): `preCacheConversation` (sent from `lisa-floating-button.js` on

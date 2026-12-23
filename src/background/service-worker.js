@@ -17,6 +17,8 @@ importScripts('../shared/snapshot-shim.js');
 importScripts('../utils/semantic-analyzer.js');
 importScripts('../shared/checkpoint-detect.js');
 importScripts('../shared/export-builders.js');
+// The AI sites LISA works on and their content scripts (0.53.7: asked for one site at a time).
+importScripts('../shared/lisa-sites.js');
 // Interface languages: the right-click menu titles (see shared/i18n.js).
 importScripts('../shared/i18n.js', '../shared/i18n/fr.js', '../shared/i18n/es.js', '../shared/i18n/de.js', '../shared/i18n/ar.js', '../shared/i18n/ru.js', '../shared/i18n/zh.js', '../shared/i18n/ja.js', '../shared/i18n/ko.js');
 
@@ -1646,10 +1648,24 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   // this content script to announce itself via parserReady (with a
   // fallback timeout so we never hang forever), then attempt injection
   // with a few retries to absorb the "receiving end does not exist" race.
+  if (request.action === 'lisaSitesGranted') {
+    lisaSitesGranted().then((granted) => sendResponse({ granted })).catch(() => sendResponse({ granted: {} }));
+    return true;
+  }
+
   if (request.action === 'acmHandoffToNewTab') {
     (async () => {
       try {
         const { url, fileContent, filename, mimeType } = request;
+        // 0.53.7: LISA can attach the file only on a site the person enabled. Otherwise say so before
+        // opening anything, so the floating button can copy the handoff while its page still has focus,
+        // then ask again with openOnly to open the tab.
+        const siteId = lisaSiteForUrl(url);
+        const site = siteId && lisaSite(siteId);
+        if (site && !request.openOnly && !(await lisaSitesGranted())[siteId]) {
+          sendResponse({ success: false, needsPermission: true, site: siteId, label: site.label.replace(/ \(.*\)$/, '') });
+          return;
+        }
         // Open right next to the source tab instead of at the end of the
         // tab strip — sender.tab is the conversation tab the handoff came from.
         const createOpts = { url, active: true };
@@ -1659,6 +1675,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         }
         const newTab = await chrome.tabs.create(createOpts);
         const tabId = newTab.id;
+        if (request.openOnly) {
+          sendResponse({ success: true, method: 'opened', tabId });
+          return;
+        }
 
         await new Promise((resolve) => {
           function onUpdated(id, info) {
@@ -2120,6 +2140,9 @@ function lisaMarkEarlyAdopter(details) {
 // Shown once in the popup after an update to that exact version. Plain text
 // (the popup inserts it as text); each line needs its entry in the language files.
 const LISA_CHANGELOG = {
+  '0.53.7': [
+    'LISA now asks for each AI site only when you want it there: Settings → AI sites'
+  ],
   '0.53.5': [
     'New, optional: LISA Gateway warns you before a Claude usage limit stops your work (Settings → LISA Gateway)'
   ],
@@ -2135,9 +2158,138 @@ const LISA_CHANGELOG = {
   ]
 };
 
+// ============================================
+// AI SITES: ASKED ONE AT A TIME (0.53.7)
+// ============================================
+// Until 0.53.6 the manifest asked for all 12 AI sites at install ("Read and change your data on" 18
+// addresses) and Extension users found that too much. Now each site is an optional host permission
+// (welcome page, the popup's "Enable LISA on …", Settings → AI sites) and its scripts are registered
+// here, for the granted sites only, with the same files in the same order as the old manifest entries
+// (LISA_SITES in shared/lisa-sites.js). Registrations persist; they are re-synced on install, on start
+// and whenever a site is granted or removed (also from chrome://extensions).
+
+// Chrome match pattern ("https://*.perplexity.ai/*") against a URL.
+function lisaPatternMatches(pattern, url) {
+  const m = /^(\*|https?):\/\/([^/]+)(\/.*)$/.exec(pattern);
+  let u;
+  try { u = new URL(url); } catch (_) { return false; }
+  if (!m) return false;
+  if (m[1] !== '*' && u.protocol !== m[1] + ':') return false;
+  const host = m[2];
+  if (host.startsWith('*.')) {
+    const base = host.slice(2);
+    if (u.hostname !== base && !u.hostname.endsWith('.' + base)) return false;
+  } else if (host !== '*' && u.hostname !== host) return false;
+  const path = new RegExp('^' + m[3].split('*').map(x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+  return path.test(u.pathname + u.search);
+}
+
+async function lisaOriginGranted(pattern) {
+  try { return await chrome.permissions.contains({ origins: [pattern] }); } catch (_) { return false; }
+}
+
+// { <site id>: true|false }, a site counting as granted when any of its addresses is.
+async function lisaSitesGranted() {
+  const out = {};
+  for (const site of LISA_SITES) {
+    out[site.id] = false;
+    for (const o of site.origins) if (await lisaOriginGranted(o)) { out[site.id] = true; break; }
+  }
+  return out;
+}
+
+let lisaSyncChain = Promise.resolve();
+function lisaSyncSites() {
+  lisaSyncChain = lisaSyncChain.then(lisaSyncSitesNow, lisaSyncSitesNow);
+  return lisaSyncChain;
+}
+
+async function lisaSyncSitesNow() {
+  const want = [];
+  for (const site of LISA_SITES) {
+    for (const entry of site.scripts) {
+      const matches = [];
+      for (const pat of entry.matches) if (await lisaOriginGranted(pat)) matches.push(pat);
+      if (!matches.length) continue;
+      const reg = { id: 'lisa-' + entry.id, matches, js: entry.js, runAt: 'document_idle', persistAcrossSessions: true };
+      if (entry.world) reg.world = entry.world;
+      want.push(reg);
+    }
+  }
+  try {
+    const have = await chrome.scripting.getRegisteredContentScripts();
+    const ours = have.filter(r => r.id.startsWith('lisa-')).map(r => r.id);
+    if (ours.length) await chrome.scripting.unregisterContentScripts({ ids: ours });
+    if (want.length) await chrome.scripting.registerContentScripts(want);
+    console.debug('[LISA] Sites: scripts registered for', want.map(w => w.id).join(', ') || 'no site');
+  } catch (e) {
+    console.warn('[LISA] Sites: registering scripts failed:', e && e.message);
+  }
+}
+
+// A site just granted: tabs already open on it get LISA now, without a reload.
+async function lisaInjectOpenTabs(origins) {
+  let tabs = [];
+  try { tabs = await chrome.tabs.query({ url: origins }); } catch (_) { return; }
+  for (const tab of tabs) {
+    const siteId = lisaSiteForUrl(tab.url || '');
+    const site = siteId && lisaSite(siteId);
+    if (!site) continue;
+    try {
+      const [probe] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => typeof LisaVParser !== 'undefined' || !!document.getElementById('lisa-floating-btn')
+      });
+      if (probe && probe.result) continue; // already there
+      for (const entry of site.scripts) {
+        if (!entry.matches.some(p => lisaPatternMatches(p, tab.url))) continue;
+        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: entry.js, world: entry.world || 'ISOLATED' });
+      }
+      console.debug('[LISA] Sites: LISA added to open tab', tab.id, siteId);
+    } catch (e) {
+      console.debug('[LISA] Sites: open tab not updated (reload it):', e && e.message);
+    }
+  }
+}
+
+chrome.permissions.onAdded.addListener(async (perms) => {
+  lisaWatchNotifications();
+  if (perms && perms.origins && perms.origins.length) {
+    await lisaSyncSites();
+    await lisaInjectOpenTabs(perms.origins);
+  }
+});
+chrome.permissions.onRemoved.addListener((perms) => {
+  if (perms && perms.origins && perms.origins.length) lisaSyncSites();
+});
+chrome.runtime.onStartup.addListener(() => { lisaSyncSites(); });
+
+// Before 0.53.7 every AI site was granted at install. Chrome keeps the ones that were host permissions,
+// but HuggingChat, Meta AI and Poe were granted only through the old content-script list and are lost
+// (tested on an update from 0.53.6). The popup offers the lost ones back once (lisaReenableSites). Runs
+// once: on the update event, or at the first worker start after it (a new install marks it done).
+async function lisaCheckLostSites() {
+  try {
+    const { lisaSitesMigrated } = await chrome.storage.local.get(['lisaSitesMigrated']);
+    if (lisaSitesMigrated) return;
+    await chrome.storage.local.set({ lisaSitesMigrated: LISA_VERSION });
+    const granted = await lisaSitesGranted();
+    const lost = Object.keys(granted).filter((id) => !granted[id]);
+    if (lost.length) await chrome.storage.local.set({ lisaReenableSites: lost });
+    await lisaSyncSites();
+  } catch (_) { /* tried again at the next start */ }
+}
+setTimeout(lisaCheckLostSites, 3000);
+
 chrome.runtime.onInstalled.addListener((details) => {
   console.debug("[LISA] Extension installed/updated:", details.reason);
   createContextMenus();
+  lisaSyncSites();
+  if (details.reason === 'install') chrome.storage.local.set({ lisaSitesMigrated: LISA_VERSION });
+  // A new install starts on the welcome page: "Which AIs do you use?" (one Chrome prompt for those only).
+  if (details.reason === 'install') {
+    chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') }).catch(() => {});
+  }
 
   // Generate anonymous install ID for free-tier API tracking
   chrome.storage.sync.get(['installId'], (result) => {
@@ -2154,6 +2306,7 @@ chrome.runtime.onInstalled.addListener((details) => {
   // from an old release on every minor update.) Write the next version's list here.
   if (details.reason === 'update') {
     lisaMarkEarlyAdopter(details);
+    lisaCheckLostSites();
     const currentVersion = chrome.runtime.getManifest().version;
     const prev = details.previousVersion;
     const changelog = prev ? Object.keys(LISA_CHANGELOG)
@@ -2199,7 +2352,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     try {
       await chrome.tabs.sendMessage(tab.id, { action: 'lisaPageAction', which: 'star-selection', text: info.selectionText || '' });
     } catch (_) {
-      showNotification('LISA', 'Reload the page, then try again.');
+      showNotification('LISA', 'Reload the page, then try again.', tab);
     }
   }
 });
@@ -2209,7 +2362,7 @@ async function handleExportSelection(info, tab) {
     const selectedText = info.selectionText;
     
     if (!selectedText || selectedText.trim().length === 0) {
-      showNotification('LISA', '❌ No text selected');
+      showNotification('LISA', '❌ No text selected', tab);
       return;
     }
     
@@ -2232,14 +2385,14 @@ async function handleExportSelection(info, tab) {
     const compressed = compressor.compress(snippet);
     
     // Download with Save As dialog
-    await downloadCompressedData(compressed, 'snippet');
+    await downloadCompressedData(compressed, 'snippet', tab);
     
     // Show notification
-    showNotification('LISA', `✅ Selection saved! ${selectedText.length} chars → ${compressed.metadata.compressionRatio}:1 ratio`);
+    showNotification('LISA', `✅ Selection saved! ${selectedText.length} chars → ${compressed.metadata.compressionRatio}:1 ratio`, tab);
     
   } catch (error) {
     console.error('[LISA] Export selection error:', error);
-    showNotification('LISA', `❌ Failed: ${error.message}`);
+    showNotification('LISA', `❌ Failed: ${error.message}`, tab);
   }
 }
 
@@ -2411,6 +2564,7 @@ async function lisaUsageAlerts(plans) {
   await lisaUsageBadge(worst, worstText ? 'LISA · ' + worstText.title + ' · ' + worstText.body : '', worstUntil);
   for (const a of fresh) {
     try {
+      if (!chrome.notifications) break; // not granted: the badge and the page card remain
       chrome.notifications.create('lisa-usage-' + now + '-' + a.level, {
         type: 'basic', iconUrl: '/public/icon128.png', title: a.title, message: a.body,
         priority: a.level >= 2 ? 2 : 1, requireInteraction: a.level >= 2
@@ -2420,11 +2574,21 @@ async function lisaUsageAlerts(plans) {
   return fresh;
 }
 
-chrome.notifications.onClicked.addListener((id) => {
+// Notifications are optional since 0.53.7 (asked when the Gateway warnings are switched on): chrome.notifications
+// only exists once granted, so the click listener is attached at start and again when the permission arrives.
+function lisaOnNotificationClick(id) {
   if (!String(id).startsWith('lisa-usage-')) return;
   chrome.tabs.create({ url: LISA_GATEWAY_PAGE });
   chrome.notifications.clear(id);
-});
+}
+function lisaWatchNotifications() {
+  try {
+    if (chrome.notifications && !chrome.notifications.onClicked.hasListener(lisaOnNotificationClick)) {
+      chrome.notifications.onClicked.addListener(lisaOnNotificationClick);
+    }
+  } catch (_) { /* not granted */ }
+}
+lisaWatchNotifications();
 
 chrome.storage.local.get(['lisaUsageBadge']).then(({ lisaUsageBadge: b }) => {
   if (!b) return;
@@ -2473,6 +2637,20 @@ async function shieldCredential() {
   return googleToken ? { googleToken } : {};
 }
 
+// 0.53.7: the Shield page asks LISA itself (externally_connectable in the manifest), so LISA needs no
+// access to shield.sat-chain.com. Only a top-level Shield tab may collect, and only its own hand-off.
+chrome.runtime.onMessageExternal.addListener((request, sender, sendResponse) => {
+  if (!request || request.action !== 'shieldHandoffTake') return false;
+  if (sender.origin !== SHIELD_ORIGIN || !sender.tab || sender.frameId !== 0) {
+    sendResponse({ payload: null });
+    return false;
+  }
+  takeShieldHandoff({ ...sender, id: chrome.runtime.id })
+    .then((payload) => sendResponse({ payload }))
+    .catch(() => sendResponse({ payload: null }));
+  return true;
+});
+
 async function takeShieldHandoff(sender) {
   // Only our own bridge script, running in a top-level Shield tab, may collect.
   if (sender.id !== chrome.runtime.id || !sender.tab || sender.frameId !== 0) return null;
@@ -2497,19 +2675,19 @@ async function handleCheckWithShield(info, tab) {
   } catch (_) { /* restricted page */ }
   if (!text.trim()) text = info.selectionText || '';
   if (!text.trim()) {
-    showNotification('LISA', '❌ No text selected');
+    showNotification('LISA', '❌ No text selected', tab);
     return;
   }
   const source = `Selection from ${detectSourcePlatform(info.pageUrl || '')}`;
   const result = await openInferenceShield(text, source, tab);
-  if (!result.ok) showNotification('LISA', "❌ Couldn't open Inference Shield");
+  if (!result.ok) showNotification('LISA', "❌ Couldn't open Inference Shield", tab);
 }
 
 async function handleCopyAsLisa(info, tab) {
   try {
     const selectedText = info.selectionText;
     if (!selectedText || selectedText.trim().length === 0) {
-      showNotification('LISA', '❌ No text selected');
+      showNotification('LISA', '❌ No text selected', tab);
       return;
     }
 
@@ -2553,11 +2731,11 @@ async function handleCopyAsLisa(info, tab) {
       if (!res || !res.result) throw new Error('clipboard write refused');
     }
 
-    showNotification('LISA', '✅ Copied! ' + selectedText.length + ' chars from ' + sourcePlatform + ' — paste into any AI chat.');
+    showNotification('LISA', '✅ Copied! ' + selectedText.length + ' chars from ' + sourcePlatform + ' — paste into any AI chat.', tab);
 
   } catch (error) {
     console.error('[LISA] Copy failed:', error);
-    showNotification('LISA', '❌ Copy failed — try selecting text and using Ctrl+C');
+    showNotification('LISA', '❌ Copy failed — try selecting text and using Ctrl+C', tab);
   }
 }
 
@@ -2632,7 +2810,9 @@ function sendMessageWithTimeout(tabId, message, timeout = 5000) {
   });
 }
 
-async function downloadCompressedData(compressed, prefix = null) {
+// Saves the file from the page the right-click came from (activeTab), so LISA needs no downloads
+// permission (0.53.7). Chrome's own "Ask where to save each file" setting decides whether a dialog shows.
+async function downloadCompressedData(compressed, prefix = null, tab = null) {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const platform = (compressed.metadata.platform || 'unknown').replace(/[.\s()]/g, '-');
   const title = lisaSafeTitle(compressed.metadata.title || "", 30, "-");
@@ -2641,49 +2821,62 @@ async function downloadCompressedData(compressed, prefix = null) {
   const filename = `lisa-${filePrefix}-${timestamp}.json`;
   
   const dataStr = JSON.stringify(compressed, null, 2);
-  
-  // Try blob URL first, fall back to data URL if needed
-  let downloadUrl;
-  let needsRevoke = false;
-  
-  try {
-    const dataBlob = new Blob([dataStr], { type: 'application/json' });
-    downloadUrl = URL.createObjectURL(dataBlob);
-    needsRevoke = true;
-  } catch (blobError) {
-    console.warn('[LISA] Blob URL failed, using data URL:', blobError);
-    // Fallback to data URL
-    downloadUrl = 'data:application/json;charset=utf-8,' + encodeURIComponent(dataStr);
-  }
-  
-  return new Promise((resolve, reject) => {
-    chrome.downloads.download({
-      url: downloadUrl,
-      filename: filename,
-      saveAs: true
-    }, (downloadId) => {
-      if (needsRevoke) {
-        try { URL.revokeObjectURL(downloadUrl); } catch (e) { /* ignore */ }
-      }
-      
-      if (chrome.runtime.lastError) {
-        reject(new Error(chrome.runtime.lastError.message));
-      } else if (downloadId) {
-        resolve(downloadId);
-      } else {
-        reject(new Error('Download failed'));
-      }
-    });
+  if (!tab || !tab.id) throw new Error('No page to save from');
+  const [res] = await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: (text, name) => {
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.style.display = 'none';
+      document.documentElement.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      return true;
+    },
+    args: [dataStr, filename]
   });
+  if (!res || !res.result) throw new Error('Download failed');
+  return true;
 }
 
-function showNotification(title, message) {
-  chrome.notifications.create({
-    type: 'basic',
-    iconUrl: '/public/icon48.png',
-    title: title,
-    message: message
-  });
+// Results of the right-click actions. Since 0.53.7 they show as a small card on the page (the click gives
+// LISA access to that tab, activeTab), so they don't need the notifications permission; a desktop
+// notification only when there is no page to show it on and the permission was granted.
+async function showNotification(title, message, tab) {
+  const text = lisaT(message);
+  if (tab && tab.id) {
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: (msg, dir) => {
+          const old = document.getElementById('lisa-page-note');
+          if (old) old.remove();
+          const box = document.createElement('div');
+          box.id = 'lisa-page-note';
+          box.dir = dir;
+          box.textContent = msg;
+          box.style.cssText = 'position:fixed;top:16px;right:16px;z-index:2147483647;max-width:340px;padding:10px 14px;' +
+            'background:#1f1f23;color:#fff;border:1px solid #3b82f6;border-radius:10px;font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;' +
+            'box-shadow:0 8px 30px rgba(0,0,0,.4);white-space:pre-wrap;cursor:pointer';
+          box.addEventListener('click', () => box.remove());
+          document.documentElement.appendChild(box);
+          setTimeout(() => box.remove(), 6000);
+        },
+        args: ['LISA · ' + text, lisaI18nDir()]
+      });
+      return;
+    } catch (_) { /* a page LISA can't touch (chrome://, the Web Store): fall through */ }
+  }
+  try {
+    if (chrome.notifications) {
+      chrome.notifications.create({ type: 'basic', iconUrl: '/public/icon48.png', title, message: text });
+      return;
+    }
+  } catch (_) { /* fall through */ }
+  console.info('[LISA]', title, text);
 }
 
 // Clean up old tab entries periodically

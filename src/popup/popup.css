@@ -1966,3 +1966,66 @@ input:checked + .toggle-slider:before {
 .page-actions-status:empty {
   display: none;
 }
+
+/* 0.53.7: AI sites enabled one at a time */
+.site-enable {
+  margin: 8px 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--premium-color);
+  border-radius: 8px;
+  background: #fffbeb;
+}
+.site-enable-text {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+.site-enable-btn {
+  width: 100%;
+}
+.site-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.site-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.site-row .site-state {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-inline-start: 6px;
+}
+.site-row .site-state.on {
+  color: var(--success-color);
+}
+.site-row button {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.site-row button.enable {
+  border-color: var(--primary-color);
+  background: var(--primary-color);
+  color: #fff;
+}
+.site-enable-later {
+  width: 100%;
+  margin-top: 6px;
+  font-size: 12px;
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  cursor: pointer;
+}

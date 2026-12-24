@@ -99,7 +99,7 @@ This is a raw Chrome extension — no bundler, no transpiler. All JS is vanilla 
 
 - **Branch strategy:** `main` is the release branch (pushed to Chrome Web Store). Feature work goes on `feature/*` branches.
 - **Version bumps:** Update `manifest.json` → `"version"` field. Follow semver-ish: patch for fixes, minor for features. Keep it at the *next unreleased* Chrome Web Store version — don't bump per commit (e.g. CWS has 0.52.9 → stay on 0.53.0 until that ships).
-- **0.53.7 (built 2026-12-23, tested by Amar and uploaded to the CWS 2026-12-23; store "What's new" paragraph in 9 languages: `docs/CWS_WHATSNEW_0.53.7.md`; Shield page and backend CORS deployed): AI sites asked for one at a time** (users found the install request too
+- **0.53.7 live in the Chrome Web Store since 2026-12-24** (`main` fast-forwarded, backend `/api/version` 0.53.7; built and uploaded 2026-12-23; store "What's new" paragraph in 9 languages: `docs/CWS_WHATSNEW_0.53.7.md`; Shield page and backend CORS deployed): AI sites asked for one at a time** (users found the install request too
   much: 18 addresses + downloads + notifications). Details, tests and the upload steps: `docs/CWS_0.53.7.md`. The AI
   sites are `optional_host_permissions`; their scripts are registered by the service worker for the granted sites only
   (`lisaSyncSites`, from `LISA_SITES`; on install/start/`permissions.onAdded|onRemoved`; open tabs get LISA at once,
